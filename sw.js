@@ -1,6 +1,6 @@
 /* Simple PWA Service Worker for offline-first static site */
 
-const CACHE_NAME = 'kp-resume-v17';
+const CACHE_NAME = 'kp-resume-v23';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -12,6 +12,11 @@ const PRECACHE_URLS = [
   '/ab_files/projects.css',
   '/ab_files/feedback.css',
   '/ab_files/js/pwa.js',
+  '/ab_files/js/projects-grid.js',
+  '/ab_files/js/clients-feedback.js',
+  '/ab_files/fonts/QlddNThLqRwH-OJ1UHjlKENVzkWGVkL3GZQmAwLyx615Mjs.woff2',
+  '/ab_files/fonts/QlddNThLqRwH-OJ1UHjlKENVzkWGVkL3GZQmAwLyxq15Mjs.woff2',
+  '/ab_files/fonts/QlddNThLqRwH-OJ1UHjlKENVzkWGVkL3GZQmAwLyya15.woff2',
   '/ab_files/KP-avatar.png',
   '/ab_files/favicon-192x192.png',
   '/ab_files/khoapham-144.png',
@@ -36,7 +41,10 @@ const PRECACHE_URLS = [
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS))
+    // cache: 'reload' bypasses the browser HTTP cache so a new version never precaches stale files
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.addAll(PRECACHE_URLS.map((url) => new Request(url, { cache: 'reload' })))
+    )
   );
 });
 
@@ -55,7 +63,7 @@ self.addEventListener('fetch', (event) => {
   // Handle navigation requests (HTML pages)
   if (request.mode === 'navigate' || (request.method === 'GET' && request.headers.get('accept') && request.headers.get('accept').includes('text/html'))) {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-cache' })
         .then((response) => {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
@@ -76,7 +84,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           return response;
         })
-        .catch(() => caches.match(request))
+        .catch(() => caches.match(request, { ignoreSearch: true }))
     );
     return;
   }
@@ -92,7 +100,8 @@ self.addEventListener('fetch', (event) => {
             caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
             return response;
           })
-          .catch(() => cached);
+          // Offline: fall back to the precached copy, which is stored without the ?v= query
+          .catch(() => caches.match(request, { ignoreSearch: true }));
       })
     );
   }
